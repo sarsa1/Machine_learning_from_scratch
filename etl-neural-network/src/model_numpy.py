@@ -90,7 +90,7 @@ def main():
     peso, bias = fit(X_train, y_train, w, b)
     pred = predict(X_test, peso, bias)
 
-    print(f'The model accuracy is: {metrics.accuracy_score(y_test, pred) * 100}\n')
+    print(f'The model accuracy is: {round(metrics.accuracy_score(y_test, pred) * 100, 2)}%\n')
     print(f'confusion matrix:\n')
     print(metrics.confusion_matrix(y_test, pred))
 
