@@ -78,7 +78,6 @@ def fit(X_fit, y_fit, W1, B1, W2, B2):
 def predict(x, W1, B1, W2, B2):
     _, prediction = forward(x, W1, B1, W2, B2)
     predictions = prediction >= 0.5
-
     return predictions.astype(int)
 
 
