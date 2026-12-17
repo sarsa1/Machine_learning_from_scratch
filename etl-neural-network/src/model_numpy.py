@@ -121,10 +121,6 @@ class NeuralNetwork:
         return model_load    
 
 
-
-
-
-
 def main():
     df = pd.read_csv('data/circles.csv')
     X = df.drop(columns='y').to_numpy()
