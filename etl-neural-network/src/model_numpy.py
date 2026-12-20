@@ -1,6 +1,8 @@
 import pandas as pd
 import numpy as np
 import json
+import sqlite3
+from pathlib import Path
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
@@ -32,6 +34,7 @@ class NeuralNetwork:
 
     def backward(self, X, y, a1, a2):
         output_error = a2 - y
+        output_error = np.where(y == 1, output_error * 4, output_error * 1)
         dweight2 = (1/len(X)) * (a1.T @ output_error)  # y_pred - y_fit sale de dL/dy_pred * dy_pred/dz -> dL/dz = y_pred - y_fit
         dbias2 = (1/len(X)) * np.sum(output_error, axis=0, keepdims=True)
         error_hidden = output_error @ self.W2.T * (a1 * (1 - a1))  # error de salida * pesos * derivada de la sigmoide
@@ -41,6 +44,7 @@ class NeuralNetwork:
 
     def fit(self, X, y):
         X = self.scaler.fit_transform(X)
+        w = np.where(y==1, 4, 1)
         for _ in range(self.epochs):
             a1, a2 = self.forward(X)
             p = np.clip(a2, 1e-15, 1 - 1e-15)  # avoids log(0) later in the error
@@ -49,13 +53,14 @@ class NeuralNetwork:
             self.W2 = self.W2 - self.lr * dw2
             self.B1 = self.B1 - self.lr * db1
             self.B2 = self.B2 - self.lr * db2
-            self.error.append(np.mean(-(y * np.log(p) + (1 - y) * np.log(1 - p))))  # BCE
+            bce = -(y * np.log(p) + (1 - y) * np.log(1 - p))
+            self.error.append(np.mean(bce * w))  # BCE
         return self
 
     def predict(self, X):
         X = self.scaler.transform(X)
         _, prediction = self.forward(X)
-        return (prediction >= 0.5).astype(int)
+        return (prediction >= 0.4).astype(int)
 
     def plot_loss(self, path='error.png'):
         plt.figure()
@@ -122,17 +127,23 @@ class NeuralNetwork:
 
 
 def main():
-    df = pd.read_csv('data/circles.csv')
-    X = df.drop(columns='y').to_numpy()
-    y = df['y'].to_numpy().reshape(-1, 1)
+    db_path = Path(__file__).resolve().parent.parent / 'data' / 'weather.db'
+    connection = sqlite3.connect(db_path)
+    try:
+        df = pd.read_sql('SELECT temperature_2m, relative_humidity_2m, precipitation FROM weather', connection)
+    finally:
+        connection.close()
 
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.4, random_state=42, stratify=y)
+    X = df[['temperature_2m', 'relative_humidity_2m']].to_numpy()
+    y = df['precipitation'].to_numpy().reshape(-1, 1)
+
+    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
     model = NeuralNetwork()
     model.fit(X_train, y_train)
 
-    model.save("model.json")
-    loaded = NeuralNetwork.load("model.json")
+    model.save("model_weather.json")
+    loaded = NeuralNetwork.load("model_weather.json")
     print('Loaded model gives same predictions:', np.array_equal(model.predict(X_test), loaded.predict(X_test)))
 
     pred = model.predict(X_test)

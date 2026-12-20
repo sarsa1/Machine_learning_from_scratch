@@ -1,3 +1,9 @@
 error.png
 
 model.json
+
+__pycache__
+
+*.db
+
+.venv
