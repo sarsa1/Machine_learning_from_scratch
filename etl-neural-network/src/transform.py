@@ -1,6 +1,8 @@
 import pandas as pd
 
 def transform(df):
+    if df is None:
+        print('There´s some attribute that is None')
     df = df.copy()
     df = df.dropna()
     df['time'] = pd.to_datetime(df['time'])

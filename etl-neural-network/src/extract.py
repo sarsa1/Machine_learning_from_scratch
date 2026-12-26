@@ -4,7 +4,7 @@ import pandas as pd
 
 def extract(URL):
     data = {
-        "hourly" : "temperature_2m,relative_humidity_2m,precipitation",
+        "hourly" : "temperature_2m,relative_humidity_2m,dew_point_2m,surface_pressure,pressure_msl,cloud_cover,cloud_cover_low,wind_speed_10m,wind_direction_10m,precipitation",
         "latitude": 52.52,
         "longitude": 13.41,
         "start_date": "2023-02-02",

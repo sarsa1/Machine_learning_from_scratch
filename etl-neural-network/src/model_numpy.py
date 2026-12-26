@@ -8,12 +8,25 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import train_test_split
 from sklearn import metrics
 
+FEATURES = [
+    'temperature_2m',
+    'relative_humidity_2m',
+    'dew_point_2m',
+    'surface_pressure',
+    'pressure_msl',
+    'cloud_cover',
+    'cloud_cover_low',
+    'wind_speed_10m',
+    'wind_direction_10m',
+]
+
+
 def sigmoid(x):
     return 1/(1 + np.exp(-x))
 
 
 class NeuralNetwork:
-    def __init__(self, n_inputs=2, n_hidden=4, lr=0.5, epochs=8000, seed=42):
+    def __init__(self, n_inputs=9, n_hidden=4, lr=0.5, epochs=1500, seed=42):
         rng = np.random.default_rng(seed)
         # Weights are small so the first y_pred is near 0.50 and training moves it from there.
         self.W1 = rng.normal(loc=0.0, scale=0.1, size=(n_inputs, n_hidden))
@@ -71,26 +84,33 @@ class NeuralNetwork:
         plt.savefig(path)
         plt.close()
 
-    def plot_decision_boundary(self, X, y, path='decision_boundary.png'):
+    def plot_decision_boundary(self, X, y, path='decision_boundary.png', threshold=0.4):
         X = self.scaler.transform(X)
-        x1 = np.linspace(X[:, 0].min() - 0.5, X[:, 0].max() + 0.5, 200)
-        x2 = np.linspace(X[:, 1].min() - 0.5, X[:, 1].max() + 0.5, 200)
-        xx1, xx2 = np.meshgrid(x1, x2)
-        grid = np.column_stack([xx1.ravel(), xx2.ravel()])
+        center = X.mean(axis=0)
+        _, S, Vt = np.linalg.svd(X - center, full_matrices=False)
+        axes = Vt[:2]
+        explained = (S[:2] ** 2) / np.sum(S ** 2)
+        Z = (X - center) @ axes.T
+
+        z1 = np.linspace(Z[:, 0].min() - 0.5, Z[:, 0].max() + 0.5, 200)
+        z2 = np.linspace(Z[:, 1].min() - 0.5, Z[:, 1].max() + 0.5, 200)
+        zz1, zz2 = np.meshgrid(z1, z2)
+        grid_z = np.column_stack([zz1.ravel(), zz2.ravel()])
+        grid = grid_z @ axes + center
         _, probs = self.forward(grid)
-        probs = probs.reshape(xx1.shape)
+        probs = probs.reshape(zz1.shape)
 
         plt.figure()
-        plt.contourf(xx1, xx2, probs, levels=[0, 0.5, 1], colors=['tab:blue', 'tab:orange'], alpha=0.2)
-        plt.contour(xx1, xx2, probs, levels=[0.5], colors='black')
+        plt.contourf(zz1, zz2, probs, levels=[0, threshold, 1], colors=['tab:blue', 'tab:orange'], alpha=0.2)
+        plt.contour(zz1, zz2, probs, levels=[threshold], colors='black')
 
         for label, color in ((0, 'tab:blue'), (1, 'tab:orange')):
             mask = y.ravel() == label
-            plt.scatter(X[mask, 0], X[mask, 1], color=color, label=f'Class {label}')
+            plt.scatter(Z[mask, 0], Z[mask, 1], color=color, s=8, alpha=0.5, label=f'Class {label}')
 
-        plt.xlabel('x1 (scaled)')
-        plt.ylabel('x2 (scaled)')
-        plt.title('Decision boundary')
+        plt.xlabel(f'PC1 ({explained[0]:.0%} of variance)')
+        plt.ylabel(f'PC2 ({explained[1]:.0%} of variance)')
+        plt.title('Decision boundary (PCA plane)')
         plt.legend()
         plt.savefig(path)
         plt.close()
@@ -130,16 +150,16 @@ def main():
     db_path = Path(__file__).resolve().parent.parent / 'data' / 'weather.db'
     connection = sqlite3.connect(db_path)
     try:
-        df = pd.read_sql('SELECT temperature_2m, relative_humidity_2m, precipitation FROM weather', connection)
+        df = pd.read_sql(f"SELECT {', '.join(FEATURES)}, precipitation FROM weather", connection)
     finally:
         connection.close()
 
-    X = df[['temperature_2m', 'relative_humidity_2m']].to_numpy()
+    X = df[FEATURES].to_numpy()
     y = df['precipitation'].to_numpy().reshape(-1, 1)
 
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
 
-    model = NeuralNetwork()
+    model = NeuralNetwork(n_inputs=len(FEATURES))
     model.fit(X_train, y_train)
 
     model.save("model_weather.json")
