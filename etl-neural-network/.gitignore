@@ -2,6 +2,8 @@ error.png
 
 model.json
 
+model_weather.json
+
 __pycache__
 
 *.db
