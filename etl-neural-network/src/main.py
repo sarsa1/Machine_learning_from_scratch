@@ -20,6 +20,7 @@ def main():
     
     load(transformed_data)
 
+
 if __name__ == '__main__':
      
     logging.basicConfig(               # solo una vez, en el punto de entrada
